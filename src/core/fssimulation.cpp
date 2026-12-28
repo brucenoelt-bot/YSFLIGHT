@@ -209,6 +209,9 @@ FsSimulation::FsSimulation(FsWorld *w) : airplaneList(FsAirplaneAllocator),groun
 	ghostViewSpeed=0.0;
 	relViewAtt.Set(0.0,-YsPi/9.0,0.0);
 	relViewDist=2.0;
+	orbitDistanceGoal=relViewDist;
+	orbitYawPending=orbitPitchPending=0.0;
+	orbitTracking=false;
 	focusAir=NULL;
 	focusAir2=NULL;
 	focusGnd=NULL;
@@ -4648,6 +4651,9 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 
 	auto inFltDlg=GetCurrentInFlightDialog();
 
+	const bool wasTracking=orbitTracking;
+	orbitTracking=false;
+
 	if(NULL!=inFltDlg)
 	{
 		// 2014/11/02 It was blocking other controls if inFltDlg->SetMouseState returned YSTRUE.
@@ -4724,6 +4730,10 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 			FsPollJoystick(joy[i],i);
 		}
 		// 2014/11/27 Prevent mouse button firing a weapon when the cursor is on a in-flight dialog.
+		const bool orbitInput=(FSOUTSIDEPLAYER2==mainWindowViewmode || FSOUTSIDEPLAYER3==mainWindowViewmode) &&
+		    NULL!=playerPlane && FSSUBMENU_NONE==subMenu.GetSubMenu() && YSTRUE!=showReplayDlg &&
+		    (NULL==inFltDlg || (inFltDlg!=chatDlg && YSTRUE!=inFltDlg->IsMouseOnDialog(mx,my))) &&
+		    0!=FsGetKeyState(FSKEY_SHIFT);
 		if(NULL!=inFltDlg && YSTRUE==inFltDlg->IsMouseOnDialog(mx,my))
 		{
 			for(auto &trg : joy[FsMouseJoyId].trg)
@@ -4781,6 +4791,13 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 
 				const FSSUBMENU curSubMenu=subMenu.GetSubMenu();
 
+				if(orbitInput && (FSKEY_WHEELUP==rawKey || FSKEY_WHEELDOWN==rawKey))
+				{
+					const double scale=(FSKEY_WHEELUP==rawKey ? 1.0/1.15 : 1.15);
+					orbitDistanceGoal=YsBound(orbitDistanceGoal*scale,1.25,10.0);
+					continue;
+				}
+
 				SimProcessRawKey(rawKey);  // Does nothing unless in the replay mode.
 				SimProcessSubMenu(rawKey); // Sub menus
 
@@ -4829,6 +4846,45 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 #endif
 
 		// 2010/02/12 Control View Attitude by Hat>>
+		if(NULL!=playerPlane && (FSOUTSIDEPLAYER2==mainWindowViewmode || FSOUTSIDEPLAYER3==mainWindowViewmode))
+		{
+			// Leave both mouse axes available when the mouse is a flight controller.
+			if(orbitInput && FSAXF_NULL==ctlAssign.TranslateAxis(FsMouseJoyId,0) &&
+			   FSAXF_NULL==ctlAssign.TranslateAxis(FsMouseJoyId,1))
+			{
+				int wid,hei;
+				FsGetWindowSize(wid,hei);
+				if(0<=mx && mx<wid && 0<=my && my<hei)
+				{
+					if(wasTracking)
+					{
+						orbitYawPending+=(mx-orbitMouseX)*2.0*YsPi/wid;
+						orbitPitchPending+=(my-orbitMouseY)*YsPi/hei;
+					}
+					orbitMouseX=mx;
+					orbitMouseY=my;
+					orbitTracking=true;
+				}
+			}
+			const double blend=1.0-exp(-16.0*YsBound(dt,0.0,0.25));
+			relViewDist+=(orbitDistanceGoal-relViewDist)*blend;
+			if(0.0!=orbitYawPending || 0.0!=orbitPitchPending)
+			{
+				relViewAtt.SetH(relViewAtt.h()+orbitYawPending*blend);
+				relViewAtt.SetP(YsBound(relViewAtt.p()+orbitPitchPending*blend,-YsPi*0.49,YsPi*0.49));
+				orbitYawPending*=1.0-blend;
+				orbitPitchPending*=1.0-blend;
+				if(fabs(orbitYawPending)+fabs(orbitPitchPending)<1e-6)
+				{
+					orbitYawPending=orbitPitchPending=0.0;
+				}
+			}
+		}
+		else
+		{
+			orbitYawPending=orbitPitchPending=0.0;
+			orbitDistanceGoal=relViewDist;
+		}
 		if(mainWindowViewmode==FSOUTSIDEPLAYER2 || mainWindowViewmode==FSOUTSIDEPLAYER3)
 		{
 			double dh,dp;
@@ -10934,6 +10990,26 @@ void FsSimulation::SimDecideViewpoint_Gnd(ActualViewMode &actualViewMode,FSVIEWM
 void FsSimulation::SimDecideViewpoint_Common(ActualViewMode &actualViewMode,FSVIEWMODE mode) const
 {
 	const FsExistence *playerObj=GetPlayerObject();
+	auto clearTerrain=[&](const YsVec3 &target)
+	{
+		auto &eye=actualViewMode.viewPoint;
+		const double floorY=GetFieldElevation(eye.x(),eye.z())+1.0;
+		if(eye.y()<floorY)
+		{
+			// Keep a minimum stand-off when a steep orbit meets the ground.
+			const double minDist=0.65*actualViewMode.viewTargetDist;
+			const double dx=eye.x()-target.x(),dz=eye.z()-target.z();
+			const double riseSq=minDist*minDist-dx*dx-dz*dz;
+			eye.SetY(floorY);
+			if(0.0<riseSq && fabs(floorY-target.y())<sqrt(riseSq))
+			{
+				eye.SetY(target.y()+sqrt(riseSq));
+			}
+			const YsVec3 forward=target-eye;
+			actualViewMode.viewTargetDist=forward.GetLength();
+			actualViewMode.viewAttitude.SetForwardVector(forward);
+		}
+	};
 	switch(mode)
 	{
 	case FSOUTSIDEPLAYER2:
@@ -10962,6 +11038,7 @@ void FsSimulation::SimDecideViewpoint_Common(ActualViewMode &actualViewMode,FSVI
 				actualViewMode.viewPoint=toLookAt->GetPosition()+ofst-dir;
 				actualViewMode.viewAttitude=relViewAtt;
 				actualViewMode.viewTargetDist=dist;
+				clearTerrain(toLookAt->GetPosition()+ofst);
 			}
 		}
 		break;
@@ -10999,6 +11076,7 @@ void FsSimulation::SimDecideViewpoint_Common(ActualViewMode &actualViewMode,FSVI
 				toLookAt->GetAttitude().Mul(ofst,ofst);
 
 				actualViewMode.viewPoint=toLookAt->GetPosition()+ofst-dir;
+				clearTerrain(toLookAt->GetPosition()+ofst);
 			}
 		}
 		break;

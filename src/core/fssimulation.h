@@ -339,6 +339,10 @@ protected:
 	mutable double nearZ,farZ,tanFov;
 	YsAtt3 relViewAtt;
 	double relViewDist;
+	double orbitDistanceGoal=2.0;
+	double orbitYawPending=0.0,orbitPitchPending=0.0;
+	int orbitMouseX=0,orbitMouseY=0;
+	bool orbitTracking=false;
 	YsArray <YsVec3> towerPosition;  // Must be set in AddField, Tower->focusAirId,
 	                                 // FsField must store tower positions
 
