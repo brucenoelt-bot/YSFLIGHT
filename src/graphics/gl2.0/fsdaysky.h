@@ -59,14 +59,21 @@ void main()
 	float band=smoothstep(0.035,0.18,h)*(1.0-smoothstep(0.38,0.78,alt));
 	if(band>0.0)
 	{
-		vec2 p=ray.xz/(h+0.075)*vec2(2.7,3.7);
+		// Curved projection limits radial stretching near the horizon.
+		vec2 p=ray.xz*(5.8/(1.0+0.86*h));
 		float n=banks(p);
-		float mask=smoothstep(0.48,0.66,n);
-		float edge=noise2d(p*3.0+sun.xz*0.45);
-		float light=smoothstep(0.41,0.76,n+0.16*(edge-0.5)+0.12*h);
-		vec3 cloud=mix(vec3(0.61,0.71,0.82),vec3(1.0,0.99,0.96),light);
-		cloud+=0.24*glow;
-		sky=mix(sky,cloud,mask*band*0.94);
+		float mask=smoothstep(0.465,0.645,n);
+		// Probe the two broadest scales towards the sun. Denser material
+		// in that direction shades the base; exposed rims catch the light.
+		vec2 toward=sun.xz-ray.xz*(0.86*sun.y/(1.0+0.86*h));
+		vec2 q=p+0.19*toward;
+		float cover=0.54*noise2d(q)+0.26*noise2d(mat2(1.6,1.2,-1.2,1.6)*q+17.0)+0.10;
+		float shade=smoothstep(0.43,0.73,cover);
+		float rim=(1.0-mask)*smoothstep(0.0,0.14,n-cover);
+		vec3 cloud=mix(vec3(0.99,0.98,0.95),vec3(0.59,0.68,0.79),shade);
+		cloud+=vec3(1.0,0.94,0.83)*(0.22*rim+0.16*glow);
+		cloud=mix(horizon,cloud,0.52+0.48*smoothstep(0.03,0.36,h));
+		sky=mix(sky,cloud,mask*band*0.96);
 	}
 	gl_FragColor=vec4(sky,clearAir*smoothstep(0.0,0.038,h));
 }
