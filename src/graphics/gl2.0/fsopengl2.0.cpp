@@ -184,6 +184,10 @@ static void FsMakeAlphaMask(YsBitmap &bmp)
 	}
 }
 
+#ifndef YS_GL_ES2
+#include "fssceneaa.h"
+#endif
+
 void FsInitializeOpenGL(void)
 {
 	const char *verStr=(const char *)glGetString(GL_VERSION);
@@ -287,10 +291,16 @@ void FsInitializeOpenGL(void)
 	YsGLSLSetShared3DRendererSpecularExponent(600.0f);
 
 	YsGLSLCreateSharedBitmapFontRenderer();
+#ifndef YS_GL_ES2
+	FsSceneFilter()=FsApplySceneAA;
+#endif
 }
 
 void FsReinitializeOpenGL(void)
 {
+#ifndef YS_GL_ES2
+	FsReleaseSceneAA();
+#endif
 	YsGLSLDeleteSharedRenderer();
 	YsGLSLDeleteSharedBitmapFontRenderer();
 	FsInitializeOpenGL();
@@ -298,6 +308,10 @@ void FsReinitializeOpenGL(void)
 
 void FsUninitializeOpenGL(void)
 {
+#ifndef YS_GL_ES2
+	FsSceneFilter()=nullptr;
+	FsReleaseSceneAA();
+#endif
 	glDeleteTextures(1,&ysScnGlRwLightTex);
 	glDeleteTextures(1,&ysScnGlMapTex);
 

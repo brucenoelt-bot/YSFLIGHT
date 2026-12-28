@@ -6563,6 +6563,11 @@ void FsSimulation::SimDrawScreen(
 	printf("SIMDRAW-7\n");
 #endif
 
+	if(nullptr!=FsSceneFilter())
+	{
+		FsSceneFilter()();
+	}
+
 	if(cfgPtr->drawVirtualJoystick==YSTRUE)
 	{
 		SimDrawJoystick(actualViewMode);
