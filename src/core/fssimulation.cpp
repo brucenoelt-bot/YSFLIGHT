@@ -7097,6 +7097,13 @@ void FsSimulation::SimDrawBackground(const ActualViewMode &actualViewMode,const 
 		groundSky->DrawCrappy(actualViewMode.viewPoint,gnd,sky,farZ,gndSpecular);
 	}
 
+	if(FSDAYLIGHT==env && nullptr!=FsDaySkyPass() && YSTRUE!=actualViewMode.isViewPointInCloud &&
+	   (YSTRUE==weather->GetFog() || YSTRUE==cfgPtr->horizonGradation))
+	{
+		const double visibility=(YSTRUE==weather->GetFog() ? actualViewMode.fogVisibility : 50000.0);
+		FsDaySkyPass()(horizonColor,sky,cfgPtr->lightSourceDirection,actualViewMode.viewPoint.y(),visibility);
+	}
+
 	// 2016/11/26 To reduce the number of fragments,
 	//            DrawGroundMesh only draws pixels where stencil value is equal to zero.
 	//            SimDrawMap must increment the stencil value in each pixel.

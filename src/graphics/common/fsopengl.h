@@ -109,6 +109,14 @@ extern double fsOpenGLVersion;
 
 void FsGraphicsTest(int);
 
+// Optional daylight overlay, after the sky and before terrain.
+using FsSkyPass=void (*)(const YsColor &,const YsColor &,const YsVec3 &,double,double);
+inline FsSkyPass &FsDaySkyPass()
+{
+	static FsSkyPass pass=nullptr;
+	return pass;
+}
+
 // Optional renderer pass, before the joystick and cockpit overlays.
 inline void (*&FsSceneFilter())()
 {

@@ -186,6 +186,7 @@ static void FsMakeAlphaMask(YsBitmap &bmp)
 
 #ifndef YS_GL_ES2
 #include "fssceneaa.h"
+#include "fsdaysky.h"
 #endif
 
 void FsInitializeOpenGL(void)
@@ -293,12 +294,14 @@ void FsInitializeOpenGL(void)
 	YsGLSLCreateSharedBitmapFontRenderer();
 #ifndef YS_GL_ES2
 	FsSceneFilter()=FsApplySceneAA;
+	FsDaySkyPass()=FsDrawDaySky;
 #endif
 }
 
 void FsReinitializeOpenGL(void)
 {
 #ifndef YS_GL_ES2
+	FsReleaseDaySky();
 	FsReleaseSceneAA();
 #endif
 	YsGLSLDeleteSharedRenderer();
@@ -310,6 +313,8 @@ void FsUninitializeOpenGL(void)
 {
 #ifndef YS_GL_ES2
 	FsSceneFilter()=nullptr;
+	FsDaySkyPass()=nullptr;
+	FsReleaseDaySky();
 	FsReleaseSceneAA();
 #endif
 	glDeleteTextures(1,&ysScnGlRwLightTex);
@@ -676,6 +681,9 @@ void FsSetSceneProjection(const class FsProjection &prj)
 
 	GLfloat projMat[16];
 	YsGLMakeFrustum(projMat,(GLfloat)lft,(GLfloat)rit,(GLfloat)btm,(GLfloat)top,(GLfloat)prj.nearz,(GLfloat)prj.farz);
+#ifndef YS_GL_ES2
+	for(int i=0; i<16; ++i) dayProjection[i]=projMat[i];
+#endif
 	YsGLSLSetShared3DRendererProjection(projMat);
 
 	{
@@ -763,6 +771,9 @@ void FsSetCameraPosition(const YsVec3 &pos,const YsAtt3 &att,YSBOOL zClear)
 	tfm.Translate(-pos);
 	GLfloat modelViewMat[16];
 	tfm.GetOpenGlCompatibleMatrix(modelViewMat);
+#ifndef YS_GL_ES2
+	for(int i=0; i<16; ++i) dayView[i]=modelViewMat[i];
+#endif
 	YsGLSLSetShared3DRendererModelView(modelViewMat);
 
 	auto fsBitmapFontRenderer=YsGLSLSharedBitmapFontRenderer();
