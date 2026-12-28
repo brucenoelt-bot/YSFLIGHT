@@ -1100,19 +1100,32 @@ void FsSolidClouds::AddToParticleManager(
 	FSENVIRONMENT env,const class FsWeather &weather,
 	const YsVec3 &viewDir,const YsMatrix4x4 &viewMdlTfm,const double &nearZ,const double &farZ,const double &tanFov)
 {
-	const double baseBrightness=(FSDAYLIGHT==env ? 0.7 : 0.15);
-
 	YsListItem <FsSolidCloud> *itm=NULL;
 	while((itm=cloudContainer.FindNext(itm))!=NULL)
 	{
 		if(YsIsBoundingBoxVisible(itm->dat.bbx,viewMdlTfm,nearZ,farZ,tanFov)==YSTRUE)
 		{
+			const double bottom=itm->dat.bbx[0].y();
+			const double depth=itm->dat.bbx[1].y()-bottom;
+			const double invDepth=(depth>0.0 ? 1.0/depth : 0.0);
 			for(auto &particle : itm->dat.particle)
 			{
-				double brightness=baseBrightness+particle.colorCorrection;
-
- 				YsColor col;
-				col.SetDoubleRGBA(brightness,brightness,brightness,0.5);
+				YsColor col;
+				if(FSDAYLIGHT==env)
+				{
+					// Stable, cloud-relative shading from cool base to sunlit top.
+					const double h=YsBound((particle.pos.y()-bottom)*invDepth,0.0,1.0);
+					const double light=h*h*(3.0-2.0*h);
+					const double variation=particle.colorCorrection;
+					col.SetDoubleRGBA(0.54+0.41*light+variation,
+					                  0.61+0.34*light+variation,
+					                  0.71+0.23*light+variation,0.5);
+				}
+				else
+				{
+					const double brightness=0.15+particle.colorCorrection;
+					col.SetDoubleRGBA(brightness,brightness,brightness,0.5);
+				}
 
 				float s=(float)particle.particleType*0.125f;
 				partMan.Add(particle.pos,col,particle.rad*2.0,s,0);
