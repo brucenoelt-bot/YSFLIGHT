@@ -2,6 +2,15 @@ name: Baseline Build
 
 on:
   workflow_dispatch:
+    inputs:
+      linux:
+        description: Also build Linux
+        type: boolean
+        default: false
+      macos:
+        description: Also build macOS
+        type: boolean
+        default: false
   push:
     branches: [ master ]
     tags-ignore:
@@ -43,6 +52,7 @@ jobs:
 
 
   build-linux:
+    if: github.event_name == 'workflow_dispatch' && inputs.linux
 
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -78,6 +88,7 @@ jobs:
 
 
   build-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
 
     runs-on: macos-15
     timeout-minutes: 30
