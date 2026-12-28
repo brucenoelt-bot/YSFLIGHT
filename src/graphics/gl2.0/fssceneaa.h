@@ -18,7 +18,7 @@ void FsReleaseSceneAA()
 	sceneUnavailable=false;
 }
 
-GLuint FsBuildSceneAA()
+GLuint FsBuildScreenProgram(const char *fragment)
 {
 	const char *source[]={
 R"(#version 110
@@ -26,8 +26,40 @@ void main()
 {
 	gl_Position=gl_Vertex;
 }
-)",
-R"(#version 110
+)",fragment};
+	GLuint program=glCreateProgram();
+	if(!program) return 0;
+	for(int i=0; i<2; ++i)
+	{
+		GLuint shader=glCreateShader(i==0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
+		if(!shader)
+		{
+			glDeleteProgram(program);
+			return 0;
+		}
+		glShaderSource(shader,1,&source[i],nullptr);
+		glCompileShader(shader);
+		GLint ok=0;
+		glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
+		if(ok) glAttachShader(program,shader);
+		glDeleteShader(shader);
+		if(!ok)
+		{
+			glDeleteProgram(program);
+			return 0;
+		}
+	}
+	glLinkProgram(program);
+	GLint linked=0;
+	glGetProgramiv(program,GL_LINK_STATUS,&linked);
+	if(linked) return program;
+	glDeleteProgram(program);
+	return 0;
+}
+
+GLuint FsBuildSceneAA()
+{
+	return FsBuildScreenProgram(R"(#version 110
 uniform sampler2D frame;
 uniform vec2 pixel;
 uniform vec2 origin;
@@ -59,35 +91,7 @@ void main()
 	float weight=0.72*clamp(strength/(hi-lo),0.0,1.0);
 	gl_FragColor=vec4(mix(base.rgb,0.5*pair,weight),base.a);
 }
-)"};
-	GLuint program=glCreateProgram();
-	if(!program) return 0;
-	for(int i=0; i<2; ++i)
-	{
-		GLuint shader=glCreateShader(i==0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
-		if(!shader)
-		{
-			glDeleteProgram(program);
-			return 0;
-		}
-		glShaderSource(shader,1,&source[i],nullptr);
-		glCompileShader(shader);
-		GLint ok=0;
-		glGetShaderiv(shader,GL_COMPILE_STATUS,&ok);
-		if(ok) glAttachShader(program,shader);
-		glDeleteShader(shader);
-		if(!ok)
-		{
-			glDeleteProgram(program);
-			return 0;
-		}
-	}
-	glLinkProgram(program);
-	GLint linked=0;
-	glGetProgramiv(program,GL_LINK_STATUS,&linked);
-	if(linked) return program;
-	glDeleteProgram(program);
-	return 0;
+)");
 }
 
 void FsApplySceneAA()

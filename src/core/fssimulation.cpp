@@ -88,10 +88,10 @@ YsColor FsMakeDaylightHazeColor(const YsColor &sky)
 	// Blend the field-defined sky colour with pale atmospheric airlight.
 	// Keeping the sky in the calculation preserves each scenery's palette
 	// while avoiding the flat neutral-grey horizon used by the legacy renderer.
-	const double skyMix=0.28;
-	const double airlightR=0.78;
-	const double airlightG=0.86;
-	const double airlightB=0.94;
+	const double skyMix=0.20;
+	const double airlightR=0.85;
+	const double airlightG=0.90;
+	const double airlightB=0.96;
 
 	YsColor haze;
 	haze.SetDoubleRGB(
@@ -7070,8 +7070,18 @@ void FsSimulation::SimDrawBackground(const ActualViewMode &actualViewMode,const 
 		gndSpecular=YSFALSE;
 		break;
 	case FSDAYLIGHT:
+	{
 		horizonColor=FsMakeDaylightHazeColor(sky);
+		// Keep the horizon matched to distant fog.  Deepen only the upper
+		// sky as the camera climbs through the lower 12 km of atmosphere.
+		const double t=YsBound(actualViewMode.viewPoint.y()/12000.0,0.0,1.0);
+		const double altitude=t*t*(3.0-2.0*t);
+		sky.SetDoubleRGB(
+		    (0.65*skyColor.Rd()+0.35*0.12)*(1.0-0.55*altitude),
+		    (0.65*skyColor.Gd()+0.35*0.38)*(1.0-0.48*altitude),
+		    (0.65*skyColor.Bd()+0.35*0.82)*(1.0-0.24*altitude));
 		break;
+	}
 	}
 
 	if(weather->GetFog()==YSTRUE)
@@ -7085,6 +7095,13 @@ void FsSimulation::SimDrawBackground(const ActualViewMode &actualViewMode,const 
 	else
 	{
 		groundSky->DrawCrappy(actualViewMode.viewPoint,gnd,sky,farZ,gndSpecular);
+	}
+
+	if(FSDAYLIGHT==env && nullptr!=FsDaySkyPass() && YSTRUE!=actualViewMode.isViewPointInCloud &&
+	   (YSTRUE==weather->GetFog() || YSTRUE==cfgPtr->horizonGradation))
+	{
+		const double visibility=(YSTRUE==weather->GetFog() ? actualViewMode.fogVisibility : 50000.0);
+		FsDaySkyPass()(horizonColor,sky,cfgPtr->lightSourceDirection,actualViewMode.viewPoint.y(),visibility);
 	}
 
 	// 2016/11/26 To reduce the number of fragments,
