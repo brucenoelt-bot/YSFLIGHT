@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+env:
+  PUBLIC_REVISION: c0f0f9e182d04e3e7249ef7ff9efea50b48a0647
+
 jobs:
   build-windows:
 
@@ -21,7 +24,12 @@ jobs:
     steps:
     - uses: actions/checkout@v6
     - name: checkout_public
-      run: git clone --depth 1 https://github.com/captainys/public.git
+      uses: actions/checkout@v6
+      with:
+        repository: captainys/public
+        ref: ${{ env.PUBLIC_REVISION }}
+        path: public
+        persist-credentials: false
     - name: mkdir
       run: mkdir ci_windows
     - name: cmake
@@ -42,7 +50,12 @@ jobs:
     steps:
     - uses: actions/checkout@v6
     - name: checkout_public
-      run: git clone --depth 1 https://github.com/captainys/public.git
+      uses: actions/checkout@v6
+      with:
+        repository: captainys/public
+        ref: ${{ env.PUBLIC_REVISION }}
+        path: public
+        persist-credentials: false
     - name: mkdir
       run: mkdir ci_ubuntu
     - name: apt-get-update
@@ -66,13 +79,18 @@ jobs:
 
   build-macos:
 
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
 
     steps:
     - uses: actions/checkout@v6
     - name: checkout_public
-      run: git clone --depth 1 https://github.com/captainys/public.git
+      uses: actions/checkout@v6
+      with:
+        repository: captainys/public
+        ref: ${{ env.PUBLIC_REVISION }}
+        path: public
+        persist-credentials: false
     - name: mkdir
       run: mkdir ci_macos
     - name: cmake
