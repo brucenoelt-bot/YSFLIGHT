@@ -109,6 +109,13 @@ extern double fsOpenGLVersion;
 
 void FsGraphicsTest(int);
 
+// Optional renderer pass, before the joystick and cockpit overlays.
+inline void (*&FsSceneFilter())()
+{
+	static void (*filter)()=nullptr;
+	return filter;
+}
+
 
 
 /* } */
