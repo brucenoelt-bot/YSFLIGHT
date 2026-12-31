@@ -2539,8 +2539,10 @@ void FsSimulation::SimulateOneStep(
 			const auto pos=dorsetPlayer->GetPosition();
 			const auto front=dorsetPlayer->GetAttitude().GetForwardVector();
 			const auto up=dorsetPlayer->GetAttitude().GetUpVector();
-			const double frame[]={507.,pos.x(),pos.y(),pos.z(),front.x(),front.y(),front.z(),up.x(),up.y(),up.z(),dorsetPlayer->Prop().GetVelocity()};
-			extern void DorsetSendPose(const double *);
+			const auto &prop=dorsetPlayer->Prop();
+			double frame[]={607.,pos.x(),pos.y(),pos.z(),front.x(),front.y(),front.z(),up.x(),up.y(),up.z(),prop.GetVelocity(),
+			    prop.GetThrottle(),prop.GetLandingGear(),YSTRUE==prop.IsOnGround()?1.:0.,YSTRUE==prop.IsAlive()?1.:0.,0.,0.};
+			extern void DorsetSendPose(double *);
 			DorsetSendPose(frame);
 		}
 	}
@@ -4974,7 +4976,31 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 		}
 		else if(NULL!=playerObj)
 		{
-			playerObj->ApplyControlAndGetFeedback(userInput,userControl,cfgPtr->autoCoordination);
+#ifdef _WIN32
+			extern bool DorsetInput(double *);
+			double input[6];
+			if(nullptr!=playerPlane && nullptr==netClient && nullptr==netServer &&
+			   FSUSC_ENABLE==userControl && YSTRUE!=pause && YSTRUE!=playerPlane->isPlayingRecord &&
+			   YSTRUE==playerPlane->IsAlive() && DorsetInput(input))
+			{
+				auto remote=userInput;
+				remote.ctlThrottle=input[0];
+				remote.ctlAb=YSFALSE;
+				remote.ctlElevator=input[1];
+				remote.ctlAileron=input[2];
+				remote.ctlRudder=input[3];
+				remote.ctlBrake=input[4];
+				remote.ctlSpoiler=0.;
+				remote.ctlGear=(YSTRUE==playerPlane->Prop().IsOnGround()?1.:input[5]);
+				playerObj->ApplyControlAndGetFeedback(remote,userControl,cfgPtr->autoCoordination);
+				userInput.ctlThrottle=remote.ctlThrottle;
+				userInput.ctlGear=remote.ctlGear;
+			}
+			else
+#endif
+			{
+				playerObj->ApplyControlAndGetFeedback(userInput,userControl,cfgPtr->autoCoordination);
+			}
 		}
 
 #ifdef CRASHINVESTIGATION_SIMCONTROLBYUSER
