@@ -2531,6 +2531,20 @@ void FsSimulation::SimulateOneStep(
     YSBOOL demoMode,YSBOOL record,YSBOOL showTimer,YSBOOL networkStandby,FSUSERCONTROL userControl,
     YSBOOL showTimeMarker)
 {
+#ifdef _WIN32
+	if(YSTRUE!=pause)
+	{
+		if(auto *dorsetPlayer=GetPlayerAirplane())
+		{
+			const auto pos=dorsetPlayer->GetPosition();
+			const auto front=dorsetPlayer->GetAttitude().GetForwardVector();
+			const auto up=dorsetPlayer->GetAttitude().GetUpVector();
+			const double frame[]={507.,pos.x(),pos.y(),pos.z(),front.x(),front.y(),front.z(),up.x(),up.y(),up.z(),dorsetPlayer->Prop().GetVelocity()};
+			extern void DorsetSendPose(const double *);
+			DorsetSendPose(frame);
+		}
+	}
+#endif
 	#ifdef CRASHINVESTIGATION
 		printf("S0\n");
 	#endif

@@ -1,5 +1,9 @@
 set(TARGET_NAME ysflight_core)
+if(WIN32)
+    set(DORSET_SOURCE dorsetsender.cpp)
+endif()
 add_library(${TARGET_NAME} 
+    ${DORSET_SOURCE}
 	fsaibasic.cpp
 	fsatc.cpp
 	fsatcfileio.cpp
